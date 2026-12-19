@@ -1,130 +1,111 @@
-# 🌲 Random Forest from Scratch
-
-**A complete Random Forest classifier built from first principles in Python: impurity math, recursive tree building, bootstrap sampling, feature subsampling and majority voting, with no ML libraries doing the work.**
-
-![Python](https://img.shields.io/badge/Python-3.x-3776AB?logo=python&logoColor=white)
-![Topic](https://img.shields.io/badge/Topic-Ensemble%20Learning-2E8B57)
-![Built on](https://img.shields.io/badge/Practice%20platform-Deep--ML-6C4CF1)
-![Steps](https://img.shields.io/badge/Steps%20completed-15%2F15-brightgreen)
-
----
-
-## 📌 Overview
-
-Random Forest is one of the most reliable classical machine learning models, and it is easy to use as a black box. This project opens the box. Starting from the impurity calculation behind a single decision tree, it builds up to a **bagged ensemble of trees that votes on predictions**, implementing every core idea by hand:
-
-- **Decision-tree induction:** impurity, candidate splits, split scoring, best-split search, stopping rules
-- **Recursion:** growing a tree top-down and predicting by traversing it
-- **Bagging:** bootstrap sampling of training rows
-- **Random subspace method:** random feature subsets considered at each split
-- **Ensembling:** majority-vote aggregation across trees
-
-> **Why build it from scratch?** Writing each piece clarifies *why* Random Forests work: bootstrap sampling decorrelates trees, feature subsampling reduces correlation further, and voting averages away individual-tree variance.
-
----
-
-## 🧠 How It Works
-
-```
-Training data
-     │
-     ├─► bootstrap_sample ──► feature_subset ──► build_tree ─┐
-     ├─► bootstrap_sample ──► feature_subset ──► build_tree ─┤  train_forest
-     └─► ...  (n_trees)                                      ┘
-                                                              │
-New example ──► predict_example_tree (each tree) ──► combine_predictions (majority vote) ──► final label
-```
-
-**Inside a single tree** (`build_tree`):
-1. `impurity` measures how mixed the labels are at a node.
-2. `split_dataset` partitions rows on a feature and threshold.
-3. `split_score` scores a split by the impurity reduction it achieves.
-4. `best_split` searches candidate features and thresholds for the highest-scoring split.
-5. `should_stop` ends growth (for example pure node, depth limit, or too few samples).
-6. `leaf_prediction` assigns the class at a leaf.
-
-**Across the forest:**
-`bootstrap_sample` → `feature_subset` → `train_forest` → `predict_forest` (via `combine_predictions`) → `accuracy`.
-
----
-
-## 🗂️ Implementation Steps
-
-All 15 steps are implemented.
-
-| # | Function | Purpose |
+# Random Forest from Scratch
+ 
+A Random Forest classifier implemented from first principles in Python using only NumPy. No scikit-learn or other ML libraries. Every component, from the impurity metric to majority-vote aggregation, is written and tested as its own small function.
+ 
+## Highlights
+ 
+- **Decision tree built from scratch:** recursive tree growth using Gini impurity, with threshold search over every feature.
+- **Bagging:** each tree trains on a bootstrap sample (rows drawn with replacement).
+- **Feature randomness:** each split considers only a random subset of features, which decorrelates the trees.
+- **Majority-vote ensemble:** per-tree predictions are combined into one final prediction per example.
+- **Reproducible:** all randomness flows through a seeded `numpy.random.Generator`.
+- **Configurable:** `num_trees`, `max_depth`, `min_samples_split`, and `num_features_per_split` are all tunable.
+ 
+## How It Works
+ 
+| Component | Function | Purpose |
 |---|---|---|
-| 1 | `impurity` | Node impurity from class label proportions |
-| 2 | `split_dataset` | Split rows into left and right groups on a feature and threshold |
-| 3 | `split_score` | Impurity reduction achieved by a split |
-| 4 | `best_split` | Find the best feature and threshold |
-| 5 | `should_stop` | Stopping criteria for recursion |
-| 6 | `leaf_prediction` | Class prediction at a leaf |
-| 7 | `build_tree` | Recursive tree construction |
-| 8 | `predict_example_tree` | Predict one example by traversing a tree |
-| 9 | `predict_tree` | Predict all examples with one tree |
-| 10 | `bootstrap_sample` | Sample training rows with replacement |
-| 11 | `feature_subset` | Randomly select features per split |
-| 12 | `train_forest` | Train an ensemble of trees |
-| 13 | `combine_predictions` | Majority vote across trees |
-| 14 | `predict_forest` | Forest-level prediction |
-| 15 | `accuracy` | Evaluation metric |
-
----
-
-## 🚀 Quick Start
-
+| Impurity | `impurity` | Gini impurity of a set of labels (0 = pure) |
+| Splitting | `split_dataset` | Partition rows into `<= threshold` and `> threshold` |
+| Scoring | `split_score` | Impurity reduction (information gain) of a split |
+| Search | `best_split` | Exhaustive search for the best feature and threshold |
+| Stopping | `should_stop` | Stop on pure node, max depth, or too few samples |
+| Leaves | `leaf_prediction` | Majority class at a leaf |
+| Training | `build_tree` | Recursively grows a tree as a nested dict |
+| Inference | `predict_example_tree`, `predict_tree` | Walk examples down the tree to a leaf |
+| Bagging | `bootstrap_sample` | Sample rows with replacement |
+| Randomness | `feature_subset` | Pick distinct random feature indices |
+| Ensemble | `train_forest`, `combine_predictions`, `predict_forest` | Train many trees, then majority vote |
+| Evaluation | `accuracy` | Fraction of correct predictions |
+ 
+## Algorithm Overview
+ 
+1. For each of `num_trees` trees, draw a bootstrap sample of the training data.
+2. Grow a tree recursively. At each node, evaluate candidate splits on a random subset of features and pick the one with the largest Gini impurity reduction.
+3. Stop splitting when the node is pure, `max_depth` is reached, or the node has fewer than `min_samples_split` samples. Otherwise, create a leaf that predicts the majority class.
+4. To predict, run every tree on the input and return the class with the most votes.
+ 
+## Usage
+ 
+```python
+import numpy as np
+from model import train_forest, predict_forest, accuracy
+ 
+# Synthetic data: label depends on features 0 and 3
+rng = np.random.default_rng(0)
+X = rng.random((150, 5))
+y = ((X[:, 0] + X[:, 3]) > 1.0).astype(int)
+ 
+X_train, y_train = X[:110], y[:110]
+X_test, y_test = X[110:], y[110:]
+ 
+forest = train_forest(X_train, y_train, num_trees=15, max_depth=6, random_state=0)
+ 
+print("Test accuracy:", accuracy(predict_forest(forest, X_test), y_test))
+```
+ 
+Or run the included demo, which also compares the forest against a single tree:
+ 
 ```bash
-git clone https://github.com/Utkarshmishra2k2/random-forest-from-scratch.git
-cd random-forest-from-scratch
 python scaffold.py
 ```
-
-## 📁 Repository Structure
-
+ 
+## Project Structure
+ 
 ```
-random-forest-from-scratch/
-├── model.py       # Implementation of the 15 functions
-├── scaffold.py    # Entry point: run this to execute the steps
-├── docs/          # Supporting documentation
+.
+├── model.py       # All functions: impurity -> tree -> forest -> accuracy
+├── scaffold.py    # Demo: builds synthetic data, trains, and reports accuracy
 └── README.md
 ```
-
----
-
-## 📊 Results
-
-<!-- Replace with your real output. Example format:
-| Model | Dataset | Accuracy |
+ 
+## Parameters
+ 
+| Parameter | Default | Description |
 |---|---|---|
-| Single decision tree (this repo) | [dataset] | [x.xx] |
-| Random forest (this repo, [n] trees) | [dataset] | [x.xx] |
-| scikit-learn RandomForestClassifier (reference) | [dataset] | [x.xx] |
--->
-
-*Add a short results table comparing a single tree, the forest and a scikit-learn reference on the same data. It is the quickest way to show the implementation is correct.*
-
----
-
-## 🔭 Possible Extensions
-
-- Out-of-bag (OOB) error estimation as a free validation score
-- Feature importance from accumulated impurity reduction
-- Configurable depth, minimum-samples and number-of-features hyperparameters
-- Unit tests that check split scoring and tie-breaking behavior
-- Benchmark against scikit-learn on public datasets
-
----
-
-## 🏷️ Keywords
-
-`random-forest` · `decision-tree` · `ensemble-learning` · `bagging` · `bootstrap-aggregating` · `gini-impurity` · `machine-learning-from-scratch` · `classification` · `python`
-
----
-
-## 👤 Author
-
-**Utkarsh Mishra** · AI Engineer · M.Sc. Statistics
-[LinkedIn](https://www.linkedin.com/in/utkarsh-mishra-1aa340227) · [GitHub](https://github.com/Utkarshmishra2k2)
-
-*Built as part of my practice on [Deep-ML](https://www.deep-ml.com).*
+| `num_trees` | 10 | Number of trees in the forest |
+| `max_depth` | 10 | Maximum depth of each tree |
+| `min_samples_split` | 2 | Minimum samples required to split a node |
+| `num_features_per_split` | `round(sqrt(d))` | Features considered at each split |
+| `random_state` | 0 | Seed for reproducibility |
+ 
+## Results
+ 
+Run `python scaffold.py` on the synthetic dataset and record your numbers here:
+ 
+| Model | Train Accuracy | Test Accuracy |
+|---|---|---|
+| Single decision tree | _fill in_ | _fill in_ |
+| Random forest (15 trees) | _fill in_ | _fill in_ |
+ 
+## What I Learned
+ 
+- How Gini impurity and information gain drive decision tree splits.
+- Why bagging and feature subsampling reduce the variance and overfitting of a single deep tree.
+- Designing a recursive algorithm with clear base cases, and keeping randomness reproducible.
+ 
+## Requirements
+ 
+- Python 3.8+
+- NumPy
+ 
+```bash
+pip install numpy
+```
+ 
+## Possible Extensions
+ 
+- Out-of-bag (OOB) error estimation
+- Feature importance scores
+- Regression trees (variance reduction)
+- Vectorized split search for faster training
